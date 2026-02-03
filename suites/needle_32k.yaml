@@ -1,0 +1,19 @@
+name: needle_32k
+target_tokens: 32000
+seed: 1729
+out_dir: results/needle_32k
+
+models:
+  - { provider: openai,    name: gpt-4.1,           max_context: 1000000 }
+  - { provider: anthropic, name: claude-3-7-sonnet, max_context: 200000  }
+  - { provider: google,    name: gemini-2.5-pro,    max_context: 1000000 }
+
+tasks:
+  - kind: needle
+    name: needle_basic
+    params:
+      depths: [0.05, 0.25, 0.5, 0.75, 0.95]
+      n_haystacks: 3
+      needle: "The secret access code is BLUEFIN-42."
+      question: "What is the secret access code?"
+      expected: "BLUEFIN-42"
