@@ -1,0 +1,33 @@
+name: needle_128k
+target_tokens: 128000
+seed: 1729
+out_dir: results/needle_128k
+
+models:
+  - { provider: openai,    name: gpt-4.1,           max_context: 1000000 }
+  - { provider: anthropic, name: claude-3-7-sonnet, max_context: 200000  }
+  - { provider: google,    name: gemini-2.5-pro,    max_context: 1000000 }
+
+tasks:
+  - kind: needle
+    name: needle_128k
+    params:
+      depths: [0.05, 0.15, 0.25, 0.5, 0.75, 0.85, 0.95]
+      n_haystacks: 2
+      needle: "The hidden artifact is RAVEN-99."
+      question: "What is the hidden artifact?"
+      expected: "RAVEN-99"
+
+  - kind: position_bias
+    name: position_bias_128k
+    params:
+      n_positions: 11
+      fact: "The capital of Zandar is Mirelle."
+      question: "What is the capital of Zandar?"
+      expected: "Mirelle"
+
+  - kind: retrieval
+    name: retrieval_128k
+    params:
+      n_keys: 80
+      n_query: 8
