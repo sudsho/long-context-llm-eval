@@ -3,6 +3,9 @@ from __future__ import annotations
 
 
 def rouge_scores(reference: str, hypothesis: str) -> dict[str, float]:
+    if not reference or not hypothesis:
+        return {"rouge1_f": 0.0, "rouge2_f": 0.0, "rougeL_f": 0.0}
+
     from rouge_score import rouge_scorer
 
     scorer = rouge_scorer.RougeScorer(["rouge1", "rouge2", "rougeL"], use_stemmer=True)
