@@ -8,7 +8,6 @@ from __future__ import annotations
 import random
 import re
 from dataclasses import dataclass
-from typing import Any
 
 from src.tasks.base import Task, TaskInstance
 from src.tokens import count_tokens, truncate_to_tokens
@@ -23,17 +22,26 @@ _FILLER_SEED = (
 
 def _make_filler(target_tokens: int, rng: random.Random) -> str:
     chunks: list[str] = []
-    while count_tokens("".join(chunks)) < target_tokens:
-        chunks.append(_FILLER_SEED)
-        # mild variation so the haystack is not pure repetition
-        if rng.random() < 0.3:
-            chunks.append(" The river below was barely visible through the fog. ")
+    # build in larger blocks to avoid repeated count_tokens calls on huge strings
+    while True:
+        block = []
+        for _ in range(64):
+            block.append(_FILLER_SEED)
+            if rng.random() < 0.3:
+                block.append(" The river below was barely visible through the fog. ")
+        chunks.append("".join(block))
+        if count_tokens("".join(chunks)) >= target_tokens:
+            break
     return truncate_to_tokens("".join(chunks), target_tokens)
 
 
 def _inject(filler: str, needle: str, depth: float) -> str:
     n = max(1, len(filler))
     pos = int(n * depth)
+    # snap to a sentence boundary if convenient
+    after = filler.find(". ", pos)
+    if after != -1 and after - pos < 200:
+        pos = after + 2
     return filler[:pos] + " " + needle + " " + filler[pos:]
 
 
@@ -68,7 +76,6 @@ class NeedleTask(Task):
         return out
 
     def score(self, instance: TaskInstance, output: str) -> dict[str, float]:
-        # exact match (case-insensitive substring)
         out = output.strip()
         match = re.search(re.escape(str(instance.expected)), out, re.IGNORECASE)
         return {"exact_match": 1.0 if match else 0.0}
