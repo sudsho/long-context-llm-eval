@@ -12,7 +12,7 @@ def list_runs(results_dir: str | Path = "results") -> list[dict[str, Any]]:
     if not p.exists():
         return []
     runs = []
-    for f in sorted(p.rglob("run-*.json")):
+    for f in sorted(p.rglob("run-*.json"), key=lambda x: x.stat().st_mtime, reverse=True):
         try:
             data = read_json(f)
             runs.append(
@@ -34,19 +34,37 @@ def load_run(path: str | Path) -> dict[str, Any]:
 
 
 def aggregate(records: list[dict[str, Any]]) -> dict[str, Any]:
-    """Roll up: per (model, task) average of each score key."""
+    """Roll up: per (model, task) average of each numeric score key."""
     by: dict[tuple[str, str], dict[str, list[float]]] = {}
     for r in records:
         key = (r["model"], r["task"])
         for sk, sv in (r.get("scores") or {}).items():
-            if isinstance(sv, (int, float)):
+            if isinstance(sv, (int, float)) and sk != "depth":
                 by.setdefault(key, {}).setdefault(sk, []).append(float(sv))
 
     out = []
     for (model, task), scores in by.items():
-        row = {"model": model, "task": task}
+        row: dict[str, Any] = {"model": model, "task": task}
         for sk, vals in scores.items():
             row[f"{sk}_mean"] = sum(vals) / len(vals) if vals else 0.0
             row[f"{sk}_n"] = len(vals)
         out.append(row)
+    out.sort(key=lambda r: (r["task"], r["model"]))
     return {"rows": out}
+
+
+def position_curve(records: list[dict[str, Any]]) -> dict[str, list[dict[str, float]]]:
+    """For each model, return [{depth, hit}, ...] sorted by depth.
+
+    Used by the dashboard to draw the lost-in-the-middle scatter line.
+    """
+    by_model: dict[str, list[dict[str, float]]] = {}
+    for r in records:
+        d = (r.get("meta") or {}).get("depth")
+        if d is None:
+            continue
+        em = (r.get("scores") or {}).get("exact_match", 0.0)
+        by_model.setdefault(r["model"], []).append({"depth": float(d), "hit": float(em)})
+    for k in by_model:
+        by_model[k].sort(key=lambda x: x["depth"])
+    return by_model
