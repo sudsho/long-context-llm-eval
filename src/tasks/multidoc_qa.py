@@ -11,7 +11,6 @@ import re
 import string
 from collections import Counter
 from dataclasses import dataclass, field
-from typing import Any
 
 from src.tasks.base import Task, TaskInstance
 from src.tokens import count_tokens, truncate_to_tokens
@@ -35,16 +34,19 @@ class MultiDocQATask(Task):
         rng = random.Random(seed)
         if self.gold_doc is None:
             raise ValueError("gold_doc required")
+        if not self.question:
+            raise ValueError("question required")
 
         docs = [self.gold_doc] + list(self.distractors)
         rng.shuffle(docs)
 
-        # pad with extra distractor copies if too short
         joined = _format_docs(docs)
-        while count_tokens(joined) < target_tokens and self.distractors:
-            extra = rng.choice(self.distractors)
-            docs.append(Doc(title=extra.title + " (continued)", body=extra.body))
-            joined = _format_docs(docs)
+        # pad with extra distractors only when we have any
+        if self.distractors:
+            while count_tokens(joined) < target_tokens:
+                extra = rng.choice(self.distractors)
+                docs.append(Doc(title=extra.title + " (continued)", body=extra.body))
+                joined = _format_docs(docs)
 
         joined = truncate_to_tokens(joined, target_tokens)
         prompt = (
