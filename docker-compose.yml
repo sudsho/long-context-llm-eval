@@ -1,0 +1,31 @@
+services:
+  dashboard:
+    build: .
+    image: long-context-llm-eval:latest
+    container_name: lcleval-dashboard
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
+      - LCLEVAL_OUT_DIR=/app/results
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./results:/app/results
+      - ./.cache:/app/.cache
+    restart: unless-stopped
+
+  runner:
+    build: .
+    image: long-context-llm-eval:latest
+    container_name: lcleval-runner
+    profiles: ["batch"]
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
+    volumes:
+      - ./results:/app/results
+      - ./.cache:/app/.cache
+      - ./suites:/app/suites
+    command: ["python", "-m", "src.suite", "suites/needle_32k.yaml", "-v"]
