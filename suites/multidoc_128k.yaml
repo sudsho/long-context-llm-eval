@@ -1,0 +1,23 @@
+name: multidoc_128k
+target_tokens: 128000
+seed: 1729
+out_dir: results/multidoc_128k
+
+models:
+  - { provider: openai,    name: gpt-4.1,           max_context: 1000000 }
+  - { provider: anthropic, name: claude-3-7-sonnet, max_context: 200000  }
+
+tasks:
+  - kind: multidoc_qa
+    name: multidoc_basic
+    params:
+      question: "What is the average annual rainfall in Mirelle?"
+      answer: "847mm"
+      gold_doc:
+        title: "geography of zandar"
+        body: "Mirelle, the capital of Zandar, sits in the central plain. The average annual rainfall in Mirelle is 847mm, concentrated in the monsoon months."
+      distractors:
+        - { title: "history",   body: "Zandar was unified in 1872 under King Aren the Fourth. Its borders have shifted twice since." }
+        - { title: "cuisine",   body: "Zandari cuisine relies on lentils, river fish, and a green chili paste called murra." }
+        - { title: "fauna",     body: "The river deltas of Zandar host migratory shorebirds in winter." }
+        - { title: "festivals", body: "The Light Festival in Mirelle marks the end of the monsoon each year." }
