@@ -1,0 +1,27 @@
+# default values used by suite.py when a yaml omits a field
+seed: 1729
+out_dir: results
+default_max_tokens: 512
+default_temperature: 0.0
+
+# per-provider polite defaults
+providers:
+  openai:
+    request_timeout_s: 600
+    max_retries: 3
+  anthropic:
+    request_timeout_s: 600
+    max_retries: 3
+  google:
+    request_timeout_s: 600
+    max_retries: 3
+
+dashboard:
+  charts:
+    - name: by_model
+      kind: bar
+      metric: primary
+    - name: position_recall
+      kind: scatter
+      x: depth
+      y: exact_match
