@@ -4,8 +4,9 @@ seed: 1729
 out_dir: results/multidoc_128k
 
 models:
-  - { provider: openai,    name: gpt-4.1,           max_context: 1000000 }
-  - { provider: anthropic, name: claude-3-7-sonnet, max_context: 200000  }
+  # Replace these placeholders with model ids your provider SDK accepts.
+  - { provider: openai,    name: gpt-4o-mini,              max_context: 128000 }
+  - { provider: anthropic, name: claude-3-5-sonnet-latest, max_context: 200000 }
 
 tasks:
   - kind: multidoc_qa

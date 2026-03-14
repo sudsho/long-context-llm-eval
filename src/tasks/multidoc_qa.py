@@ -53,7 +53,7 @@ class MultiDocQATask(Task):
             "You will be given a set of documents. Use them to answer the question.\n\n"
             f"{joined}\n\n"
             f"Question: {self.question}\n"
-            "Answer concisely. Cite the source title in brackets."
+            "Answer concisely."
         )
         return [TaskInstance(prompt=prompt, expected=self.answer, meta={"target_tokens": target_tokens})]
 

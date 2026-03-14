@@ -1,6 +1,6 @@
 """Retrieval-quality task. Plant K random key-value pairs in the haystack
-and ask the model to recall N of them. Score is recall@N and MRR over the
-ranked list of returned keys.
+and ask the model to recall N of them. Score is per-key recall and an
+all-or-nothing exact-match rate over the queried keys.
 """
 from __future__ import annotations
 
@@ -30,18 +30,20 @@ class RetrievalTask(Task):
         items = list(kv.items())
         rng.shuffle(items)
 
+        planted: dict[str, str] = {}
         chunks: list[str] = []
         i = 0
         while count_tokens("".join(chunks)) < target_tokens and i < len(items):
             k, v = items[i]
             chunks.append(self.filler_chunk)
             chunks.append(f" The value for {k} is {v}. ")
+            planted[k] = v
             i += 1
         # pad with filler
         while count_tokens("".join(chunks)) < target_tokens:
             chunks.append(self.filler_chunk)
         text = truncate_to_tokens("".join(chunks), target_tokens)
-        return text, kv
+        return text, planted
 
     def build(self, target_tokens: int, seed: int = 0) -> list[TaskInstance]:
         rng = random.Random(seed)

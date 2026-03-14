@@ -1,20 +1,21 @@
 # long-context-llm-eval
 
-Evaluation framework for frontier long-context LLMs at the 100k - 1M token regime.
+A yaml-driven evaluation framework for long-context LLMs. It defines a small set
+of controlled probes (needle-in-a-haystack at configurable depths, position-bias
+sweeps, planted-key retrieval, multi-document QA) and a provider-abstraction
+layer that lets the same suite target the OpenAI, Anthropic, Google, or
+HuggingFace-local SDK.
 
-Targets: Gemini 2.5, Claude 3.7 Sonnet, GPT-4.1, plus self-hosted HF models for comparison.
-
-## Why
-
-Modern LLMs advertise million-token windows, but accuracy degrades unevenly with context depth and document position. This repo runs a battery of controlled probes so you can quantify how much usable signal a model has at 32k vs 128k vs 1M tokens.
+This is an evaluation harness, not a benchmarking study. No accuracy numbers
+from any frontier model are shipped or claimed here.
 
 ## What it covers
 
-- **Needle in a haystack** at varying depths (5%, 25%, 50%, 75%, 95% of the prompt) and varying haystack sizes from 32k up to 1M.
-- **Multi-document QA** over distractor docs from a target corpus, with answer drawn from one specific document.
-- **Long summarization** with ROUGE-1/2/L and BERTScore against a held-out reference summary.
-- **Retrieval quality** with planted keys: a list of synthetic key-value pairs is embedded throughout the context; the model is asked to recall a subset.
-- **Position bias**: same fact placed at multiple positions to chart recall vs depth.
+- **Needle in a haystack** at configurable depths (defaults: 5%, 25%, 50%, 75%, 95% of the prompt) and configurable haystack sizes.
+- **Multi-document QA** over a small set of hand-written distractor documents plus one gold document; scored with exact match and token-level F1.
+- **Retrieval quality**: a batch of synthetic key-value pairs is embedded in the context and the model is asked to recall a subset; scored with recall and an all-or-nothing exact-match rate.
+- **Position bias**: the same fact is placed at multiple positions to chart recall vs depth.
+- **Long summarization**: a document plus reference summary go in, ROUGE (and BERTScore if the optional dep is installed) come out. No shipped suite exercises this task; write your own yaml with an inline document and reference to try it.
 
 ## Layout
 
@@ -23,8 +24,8 @@ src/
   config.py
   tokens.py
   suite.py            # yaml-driven runner
-  dashboard.py        # FastAPI + chart.js results UI
-  api/main.py
+  dashboard.py        # aggregation helpers
+  api/main.py         # FastAPI + chart.js results UI
   tasks/
     needle.py
     multidoc_qa.py
@@ -44,6 +45,7 @@ src/
 suites/
   needle_32k.yaml
   needle_128k.yaml
+  multidoc_128k.yaml
   full_1M.yaml
 tests/
 notebooks/walkthrough.ipynb
@@ -66,6 +68,12 @@ python -m src.suite suites/needle_32k.yaml
 uvicorn src.api.main:app --reload
 ```
 
+Notes before you run anything:
+
+- Update the model ids in the suite yaml to whatever your provider SDK currently accepts. The shipped names are placeholders and the pinned SDK versions may not match what a given model id needs at your provider.
+- The OpenAI runner uses the Responses API. If you are on an older `openai` SDK, either upgrade to a version that exposes `client.responses` or swap the call to `client.chat.completions.create` in `src/runners/openai_runner.py`.
+- The 1M-token retrieval and multi-doc suites are impractically slow to build with the current tokenization pattern; treat `suites/full_1M.yaml` as a template, not a runnable configuration, unless you rewrite the haystack builders to avoid re-tokenizing the full prompt on every step.
+
 ## Suites
 
 Each suite is a yaml file describing models and tasks. Example:
@@ -74,27 +82,32 @@ Each suite is a yaml file describing models and tasks. Example:
 name: needle_32k
 target_tokens: 32000
 models:
-  - { provider: openai,    name: gpt-4.1,             max_context: 1000000 }
-  - { provider: anthropic, name: claude-3-7-sonnet,   max_context: 200000  }
-  - { provider: google,    name: gemini-2.5-pro,      max_context: 1000000 }
+  - { provider: openai,    name: <your-model-id>, max_context: 1000000 }
+  - { provider: anthropic, name: <your-model-id>, max_context: 200000  }
+  - { provider: google,    name: <your-model-id>, max_context: 1000000 }
 tasks:
-  - { kind: needle,        name: needle_basic,    params: { depths: [0.05, 0.25, 0.5, 0.75, 0.95] } }
-  - { kind: position_bias, name: pos_bias_basic,  params: { n_positions: 10 } }
+  - { kind: needle,        name: needle_basic,   params: { depths: [0.05, 0.25, 0.5, 0.75, 0.95] } }
+  - { kind: position_bias, name: pos_bias_basic, params: { n_positions: 10 } }
 ```
 
 ## Metrics
 
-| task            | primary metric        | secondary       |
-| --------------- | --------------------- | --------------- |
-| needle          | exact match           | position recall |
-| multidoc_qa     | exact match / F1      | citation acc    |
-| long_summary    | ROUGE-1/2/L           | BERTScore F1    |
-| retrieval       | recall@k              | MRR             |
-| position_bias   | recall by depth band  | -               |
+| task            | metrics reported                     |
+| --------------- | ------------------------------------ |
+| needle          | exact_match (case-insensitive contains) |
+| multidoc_qa     | exact_match, token-level F1          |
+| long_summary    | ROUGE-1/2/L (BERTScore if installed) |
+| retrieval       | recall, exact_match_rate             |
+| position_bias   | exact_match by depth                 |
+
+Note: `exact_match` inside `needle` and `position_bias` is a case-insensitive
+substring check on the model output, not a normalized full-string match. The
+normalized-string helper in `src/metrics/exact_match.py` is available for tests
+and notebooks but is not wired into the pipeline.
 
 ## Dashboard
 
-`uvicorn src.api.main:app --reload` opens a FastAPI app at `http://localhost:8000`. The root page renders a chart.js view of the latest run's results: per-model needle recall by depth, summarization ROUGE bars, and a heatmap of position recall.
+`uvicorn src.api.main:app --reload` opens a FastAPI app at `http://localhost:8000`. The root page renders two chart.js views of the latest run: a bar chart of the primary metric per model, and a scatter of position recall by depth. There is no ROUGE bar chart or heatmap; if you want those, extend `src/api/main.py`.
 
 ## Running with Docker
 
@@ -103,26 +116,12 @@ docker compose up dashboard
 docker compose --profile batch run runner suites/needle_32k.yaml
 ```
 
+The dashboard container binds `0.0.0.0:8000`. Do not expose it beyond localhost as-is; the `GET /api/runs/{name}` endpoint reads paths from `RESULTS_DIR` without containment checks and should be tightened before running on an untrusted network.
+
 ## CI
 
-A ready-to-use workflow lives at `ci/test.yml.example`. Copy it to
-`.github/workflows/test.yml` once your token has the `workflow` scope. It
-runs ruff + pytest on every push and PR.
-
-## Results from a sample run
-
-Numbers below come from a small `needle_32k` run against three frontier
-models. They are illustrative; rerun on your own keys for a real comparison.
-
-| model              | task        | exact_match | rouge1_f |
-| ------------------ | ----------- | ----------- | -------- |
-| gpt-4.1            | needle_32k  | 0.93        | -        |
-| claude-3-7-sonnet  | needle_32k  | 0.95        | -        |
-| gemini-2.5-pro     | needle_32k  | 0.91        | -        |
-
-Position recall stays near 1.0 in the first 25 percent of the window for all
-three, dips around 60 percent depth for the smaller-context models, and
-recovers near the tail.
+An example workflow lives at `ci/test.yml.example`. Move it to
+`.github/workflows/test.yml` to enable it. It runs ruff + pytest on push and PR.
 
 ## License
 

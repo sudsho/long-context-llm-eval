@@ -1,4 +1,7 @@
-"""OpenAI runner. Targets gpt-4.1 family with the 1.65 SDK."""
+"""OpenAI runner. Uses the Responses API; requires an `openai` SDK version
+that exposes `client.responses`. Swap to `client.chat.completions.create`
+if you are on an older SDK.
+"""
 from __future__ import annotations
 
 import os

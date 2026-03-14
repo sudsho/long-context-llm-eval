@@ -1,4 +1,3 @@
-# Example CI workflow. Place at .github/workflows/test.yml after granting workflow scope.
 name: tests
 
 on:
