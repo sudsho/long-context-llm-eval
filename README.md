@@ -9,6 +9,75 @@ HuggingFace-local SDK.
 This is an evaluation harness, not a benchmarking study. No accuracy numbers
 from any frontier model are shipped or claimed here.
 
+## Quick start (runs offline, no keys)
+
+You do not need an API key, a network connection, or a model download to see the
+harness end to end. A deterministic mock reader (`src/runners/mock_runner.py`)
+parses the passage embedded in each prompt and returns the planted value, so
+needle-in-a-haystack, position-bias, and planted-key retrieval are all scorable
+without a real model.
+
+```bash
+pip install -r requirements.txt   # or just: pip install pyyaml tiktoken pydantic
+python scripts/smoke.py           # or: make smoke
+```
+
+The smoke builds synthetic long contexts with a needle planted at five depths
+across three lengths, runs the mock reader in two modes, and prints the
+retrieval-accuracy-vs-depth/length table. Real output:
+
+```
+==================================================================
+long-context-llm-eval :: offline smoke (mock reader, no keys)
+==================================================================
+lengths (tokens): [2000, 6000, 12000]
+depths          : [0.05, 0.25, 0.5, 0.75, 0.95]
+
+retrieval accuracy -- full-attention reader (sees whole passage)
+  length \ depth |   0.05   0.25   0.50   0.75   0.95  | row_acc
+  --------------------------------------------------------------
+          2,000 |   100%   100%   100%   100%   100%  |   100%
+          6,000 |   100%   100%   100%   100%   100%  |   100%
+         12,000 |   100%   100%   100%   100%   100%  |   100%
+  --------------------------------------------------------------
+      depth_acc |   100%   100%   100%   100%   100%  |   100%
+
+retrieval accuracy -- limited reader (6000-char head+tail window)
+  length \ depth |   0.05   0.25   0.50   0.75   0.95  | row_acc
+  --------------------------------------------------------------
+          2,000 |   100%   100%     0%   100%   100%  |    80%
+          6,000 |   100%     0%     0%     0%   100%  |    40%
+         12,000 |     0%     0%     0%     0%   100%  |    20%
+  --------------------------------------------------------------
+      depth_acc |    67%    33%     0%    33%   100%  |    47%
+
+running full suite: needle_offline_mock.yaml
+  wrote results\needle_offline_mock\run-...json (40 records)
+  ...
+SMOKE OK
+```
+
+The full-attention reader recalls the needle at every depth and length, which
+confirms the build/score path is wired correctly. The limited reader only
+attends to a bounded head+tail character window, so it misses needles in the
+middle and degrades as the passage grows: that is the classic "lost in the
+middle" shape reproduced from a documented mechanism, not a fabricated curve.
+
+You can also drive the mock through the yaml runner:
+
+```bash
+python -m src.suite suites/needle_offline_mock.yaml   # or: make run-offline
+pytest tests -q                                       # 23 passing, no network
+```
+
+**What a real LLM adds.** The mock exercises the harness plumbing, not model
+quality. Point a suite at a real provider (`openai`, `anthropic`, `google`, or a
+local `hf_local` model) to measure how an actual long-context model handles the
+same probes: whether its recall really sags in the middle, how far its effective
+context reaches before accuracy falls off, and how retrieval holds up as the
+planted-key count grows. Set the provider keys below and run one of the shipped
+suites. Those numbers depend on your model and are not shipped here.
+
 ## What it covers
 
 - **Needle in a haystack** at configurable depths (defaults: 5%, 25%, 50%, 75%, 95% of the prompt) and configurable haystack sizes.
@@ -33,6 +102,7 @@ src/
     position_bias.py
     retrieval.py
   runners/
+    mock_runner.py      # deterministic offline reader, no keys
     openai_runner.py
     anthropic_runner.py
     google_runner.py
@@ -43,10 +113,12 @@ src/
     exact_match.py
     position_recall.py
 suites/
+  needle_offline_mock.yaml  # runs with no keys (mock provider)
   needle_32k.yaml
   needle_128k.yaml
   multidoc_128k.yaml
   full_1M.yaml
+scripts/smoke.py            # offline smoke: accuracy-vs-depth/length table
 tests/
 notebooks/walkthrough.ipynb
 ```

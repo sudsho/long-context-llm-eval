@@ -26,10 +26,13 @@ class _Fake:
 
 
 def test_run_suite_smoke(tmp_path, monkeypatch):
-    # patch factory to return our fake runner
-    from src.runners import factory as f
+    # patch make_runner where suite.py looks it up, not where it is defined,
+    # so the patch holds regardless of module import order
+    import src.suite as suite
 
-    monkeypatch.setattr(f, "make_runner", lambda spec: _Fake(name=spec.name, max_context=spec.max_context))
+    monkeypatch.setattr(
+        suite, "make_runner", lambda spec: _Fake(name=spec.name, max_context=spec.max_context)
+    )
 
     cfg = SuiteConfig(
         name="t",

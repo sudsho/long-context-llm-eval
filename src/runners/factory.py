@@ -23,4 +23,14 @@ def make_runner(spec: ModelSpec) -> Runner:
         from src.runners.hf_local import HFLocalRunner
 
         return HFLocalRunner(name=spec.name, max_context=spec.max_context)
+    if p == "mock":
+        from src.runners.mock_runner import MockLLMRunner
+
+        opts = dict(spec.options)
+        return MockLLMRunner(
+            name=spec.name,
+            max_context=spec.max_context,
+            attention=opts.get("attention", "full"),
+            visible_chars=int(opts.get("visible_chars", 8000)),
+        )
     raise ValueError(f"unknown provider: {p}")

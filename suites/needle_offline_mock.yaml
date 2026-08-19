@@ -1,0 +1,31 @@
+name: needle_offline_mock
+target_tokens: 8000
+seed: 1729
+out_dir: results/needle_offline_mock
+
+# Runs with no API keys, no network, no model download. The mock provider is a
+# deterministic extractive reader (see src/runners/mock_runner.py). The
+# "full" model reads the whole passage; the "limited" model only attends to a
+# fixed head+tail character budget and so misses needles in the middle.
+models:
+  - { provider: mock, name: mock-full,    max_context: 1000000, options: { attention: full } }
+  - { provider: mock, name: mock-limited, max_context: 1000000, options: { attention: limited, visible_chars: 6000 } }
+
+tasks:
+  - kind: needle
+    name: needle_basic
+    params:
+      depths: [0.05, 0.25, 0.5, 0.75, 0.95]
+      n_haystacks: 2
+      needle: "The secret access code is BLUEFIN-42."
+      question: "What is the secret access code?"
+      expected: "BLUEFIN-42"
+  - kind: position_bias
+    name: pos_bias_basic
+    params:
+      n_positions: 9
+  - kind: retrieval
+    name: retrieval_basic
+    params:
+      n_keys: 40
+      n_query: 5

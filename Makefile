@@ -1,4 +1,4 @@
-.PHONY: install test lint run dashboard docker
+.PHONY: install test lint smoke run run-offline dashboard docker
 
 install:
 	pip install -r requirements.txt
@@ -9,6 +9,13 @@ test:
 
 lint:
 	ruff check src tests
+
+# offline: no API keys, no network, no model download (mock reader)
+smoke:
+	python scripts/smoke.py
+
+run-offline:
+	python -m src.suite suites/needle_offline_mock.yaml
 
 run:
 	python -m src.suite suites/needle_32k.yaml

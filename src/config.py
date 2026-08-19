@@ -7,7 +7,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 
-Provider = Literal["openai", "anthropic", "google", "hf_local"]
+Provider = Literal["openai", "anthropic", "google", "hf_local", "mock"]
 
 
 class ModelSpec(BaseModel):
@@ -15,6 +15,8 @@ class ModelSpec(BaseModel):
     name: str
     max_context: int
     temperature: float = 0.0
+    # extra runner options (used by the offline mock runner: attention, visible_chars)
+    options: dict[str, Any] = Field(default_factory=dict)
 
 
 class TaskSpec(BaseModel):
